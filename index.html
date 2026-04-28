@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTG ELO — Ranking</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #f0d080;
+    --gold-dim: #7a6030;
+    --bg: #0d0f14;
+    --bg2: #13161e;
+    --bg3: #1a1e29;
+    --border: rgba(201,168,76,0.18);
+    --border-strong: rgba(201,168,76,0.4);
+    --text: #e8dfc8;
+    --text-muted: #7a7568;
+    --text-dim: #4a4840;
+    --win: #4caf7d;
+    --loss: #c0574f;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(201,168,76,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(201,168,76,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-icon {
+    font-size: 28px;
+    margin-bottom: 0.5rem;
+    display: block;
+  }
+  header h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  header p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    letter-spacing: 1px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 1.5rem;
+    background: var(--bg2);
+    padding: 4px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1;
+    padding: 9px 12px;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    color: var(--text-muted);
+    transition: all 0.2s;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
+  .tab:hover { color: var(--text); background: var(--bg3); }
+  .tab.active {
+    background: var(--bg3);
+    color: var(--gold);
+    border: 1px solid var(--border);
+  }
+
+  /* Sections */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Metric cards */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  .metric {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 12px;
+    text-align: center;
+  }
+  .metric-val {
+    font-family: 'Cinzel', serif;
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--gold);
+  }
+  .metric-lbl {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* Card */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 12px;
+  }
+  .card h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+  }
+
+  /* Ranking rows */
+  .rank-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(201,168,76,0.07);
+    transition: background 0.15s;
+  }
+  .rank-row:last-child { border-bottom: none; }
+  .rank-row:hover { background: rgba(201,168,76,0.03); margin: 0 -1.25rem; padding: 11px 1.25rem; }
+  .rank-num {
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    font-weight: 600;
+    width: 24px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+  .rank-num.gold { color: #c9a84c; }
+  .rank-num.silver { color: #9aa0ad; }
+  .rank-num.bronze { color: #a0714a; }
+
+  .avatar {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    font-family: 'Cinzel', serif;
+    letter-spacing: 0.5px;
+  }
+  .av-0 { background: rgba(83,74,183,0.2); color: #AFA9EC; }
+  .av-1 { background: rgba(29,158,117,0.2); color: #5DCAA5; }
+  .av-2 { background: rgba(216,90,48,0.2); color: #F0997B; }
+  .av-3 { background: rgba(55,138,221,0.2); color: #85B7EB; }
+  .av-4 { background: rgba(186,117,23,0.2); color: #FAC775; }
+  .av-5 { background: rgba(99,153,34,0.2); color: #97C459; }
+  .av-6 { background: rgba(212,83,126,0.2); color: #ED93B1; }
+  .av-7 { background: rgba(136,135,128,0.2); color: #B4B2A9; }
+
+  .player-info { flex: 1; min-width: 0; }
+  .player-name {
+    font-size: 14px; font-weight: 500; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .player-meta { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+  .elo-score { font-family: 'Cinzel', serif; font-size: 17px; font-weight: 600; color: var(--gold); }
+
+  .badge {
+    font-size: 10px; padding: 2px 7px;
+    border-radius: 99px; font-weight: 500;
+    letter-spacing: 0.3px; margin-left: 6px;
+    font-family: 'Inter', sans-serif;
+  }
+  .badge-gold { background: rgba(201,168,76,0.15); color: var(--gold); border: 1px solid rgba(201,168,76,0.3); }
+  .badge-silver { background: rgba(154,160,173,0.15); color: #9aa0ad; border: 1px solid rgba(154,160,173,0.3); }
+  .badge-bronze { background: rgba(160,113,74,0.15); color: #a0714a; border: 1px solid rgba(160,113,74,0.3); }
+
+  /* Forms */
+  label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px; letter-spacing: 0.5px; text-transform: uppercase; }
+  input[type="text"], select {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Inter', sans-serif;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--border-strong); }
+  select option { background: var(--bg3); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .btn-primary {
+    width: 100%; padding: 12px;
+    background: rgba(201,168,76,0.1);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    color: var(--gold);
+    font-size: 14px; font-weight: 500;
+    font-family: 'Cinzel', serif;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    margin-top: 4px;
+  }
+  .btn-primary:hover { background: rgba(201,168,76,0.18); }
+
+  .result-banner {
+    padding: 12px 14px;
+    border-radius: 7px;
+    margin-top: 12px;
+    font-size: 13px;
+    display: none;
+    border: 1px solid rgba(76,175,125,0.3);
+    background: rgba(76,175,125,0.08);
+    color: #7acca0;
+  }
+  .result-banner.show { display: block; }
+
+  /* History */
+  .history-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(201,168,76,0.07);
+    font-size: 13px;
+  }
+  .history-row:last-child { border-bottom: none; }
+  .pill {
+    padding: 2px 9px; border-radius: 99px;
+    font-size: 11px; font-weight: 500;
+    flex-shrink: 0;
+  }
+  .pill-win { background: rgba(76,175,125,0.15); color: var(--win); border: 1px solid rgba(76,175,125,0.25); }
+  .formato-badge {
+    font-size: 11px; color: var(--text-muted);
+    background: var(--bg3); padding: 2px 7px;
+    border-radius: 99px; border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .elo-up { color: var(--win); font-weight: 500; }
+
+  /* Add player row */
+  .add-player-row { display: flex; gap: 8px; margin-bottom: 1rem; }
+  .add-player-row input { flex: 1; margin-bottom: 0; }
+  .btn-add {
+    padding: 0 18px; height: 42px;
+    background: rgba(201,168,76,0.08);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--gold); cursor: pointer;
+    font-size: 13px; font-family: 'Inter', sans-serif; font-weight: 500;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .btn-add:hover { background: rgba(201,168,76,0.15); border-color: var(--border-strong); }
+
+  .player-manage-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(201,168,76,0.07);
+  }
+  .player-manage-row:last-child { border-bottom: none; }
+  .btn-remove {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-dim); font-size: 18px; line-height: 1;
+    padding: 0 4px; transition: color 0.15s;
+  }
+  .btn-remove:hover { color: var(--loss); }
+
+  .empty {
+    color: var(--text-muted); font-size: 13px;
+    text-align: center; padding: 2rem 0;
+    letter-spacing: 0.3px;
+  }
+
+  @media (max-width: 520px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .metric-grid { grid-template-columns: repeat(3, 1fr); }
+    .metric-val { font-size: 20px; }
+    header h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <span class="header-icon">⚔️</span>
+    <h1>MTG — ELO Ranking</h1>
+    <p>Magic: The Gathering · Sistema DCI — ELO 1600</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('ranking')">Ranking</button>
+    <button class="tab" onclick="showTab('partida')">Partida</button>
+    <button class="tab" onclick="showTab('historial')">Historial</button>
+    <button class="tab" onclick="showTab('jugadores')">Jugadores</button>
+  </div>
+
+  <!-- RANKING -->
+  <div id="ranking" class="section active">
+    <div class="metric-grid">
+      <div class="metric"><div class="metric-val" id="total-players">0</div><div class="metric-lbl">Jugadores</div></div>
+      <div class="metric"><div class="metric-val" id="total-games">0</div><div class="metric-lbl">Partidas</div></div>
+      <div class="metric"><div class="metric-val" id="top-elo">—</div><div class="metric-lbl">ELO máx</div></div>
+    </div>
+    <div class="card" id="ranking-list"><div class="empty">Añade jugadores para ver el ranking</div></div>
+  </div>
+
+  <!-- PARTIDA -->
+  <div id="partida" class="section">
+    <div class="card">
+      <h3>Registrar partida</h3>
+      <div class="form-grid">
+        <div>
+          <label>Ganador</label>
+          <select id="p1"></select>
+        </div>
+        <div>
+          <label>Perdedor</label>
+          <select id="p2"></select>
+        </div>
+      </div>
+      <label>Formato</label>
+      <select id="formato">
+        <option>Standard</option>
+        <option>Modern</option>
+        <option>Legacy</option>
+        <option>Commander</option>
+        <option>Draft</option>
+        <option>Pauper</option>
+        <option>Pioneer</option>
+        <option>Vintage</option>
+        <option>Otro</option>
+      </select>
+      <label>Nota (opcional)</label>
+      <input type="text" id="nota" placeholder="Ej: Final del torneo, mejor de 3...">
+      <button class="btn-primary" onclick="registrarPartida()">⚔ Confirmar resultado</button>
+      <div class="result-banner" id="result-banner"></div>
+    </div>
+  </div>
+
+  <!-- HISTORIAL -->
+  <div id="historial" class="section">
+    <div class="card">
+      <h3>Historial de partidas</h3>
+      <div id="historial-list"><div class="empty">Sin partidas registradas aún</div></div>
+    </div>
+  </div>
+
+  <!-- JUGADORES -->
+  <div id="jugadores" class="section">
+    <div class="card">
+      <h3>Gestionar jugadores</h3>
+      <div class="add-player-row">
+        <input type="text" id="new-player-name" placeholder="Nombre del jugador" onkeydown="if(event.key==='Enter') addPlayer()">
+        <button class="btn-add" onclick="addPlayer()">+ Añadir</button>
+      </div>
+      <div id="player-list"><div class="empty">No hay jugadores aún</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const COLORS = 8;
+  let state = { players: [], games: [], nextId: 1 };
+  try { const s = localStorage.getItem('mtg_elo_dci'); if(s) state = JSON.parse(s); } catch(e) {}
+
+  function save() { try { localStorage.setItem('mtg_elo_dci', JSON.stringify(state)); } catch(e) {} }
+  function initials(n) { return n.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
+  function avClass(id) { return 'av-' + ((id-1) % COLORS); }
+  function expectedScore(a,b) { return 1/(1+Math.pow(10,(b-a)/400)); }
+  function calcElo(wElo, lElo, k=32) { return Math.max(1, Math.round(k*(1-expectedScore(wElo,lElo)))); }
+
+  function showTab(tab) {
+    const tabs = ['ranking','partida','historial','jugadores'];
+    document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', tabs[i]===tab));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.getElementById(tab).classList.add('active');
+    if(tab==='partida') updateSelects();
+    if(tab==='ranking') renderRanking();
+    if(tab==='historial') renderHistorial();
+    if(tab==='jugadores') renderPlayerList();
+  }
+
+  function addPlayer() {
+    const input = document.getElementById('new-player-name');
+    const name = input.value.trim();
+    if(!name) return;
+    if(state.players.find(p=>p.name.toLowerCase()===name.toLowerCase())) { alert('Ya existe ese jugador'); return; }
+    state.players.push({ id: state.nextId++, name, elo: 1600, wins: 0, losses: 0 });
+    input.value='';
+    save(); renderPlayerList(); renderRanking(); updateMetrics();
+  }
+
+  function removePlayer(id) {
+    if(!confirm('¿Eliminar jugador?')) return;
+    state.players = state.players.filter(p=>p.id!==id);
+    state.games = state.games.filter(g=>g.winnerId!==id && g.loserId!==id);
+    save(); renderPlayerList(); renderRanking(); updateMetrics();
+  }
+
+  function renderPlayerList() {
+    const el = document.getElementById('player-list');
+    if(!state.players.length) { el.innerHTML='<div class="empty">No hay jugadores aún</div>'; return; }
+    el.innerHTML = state.players.map(p=>`
+      <div class="player-manage-row">
+        <div class="avatar ${avClass(p.id)}">${initials(p.name)}</div>
+        <div class="player-info"><div class="player-name">${p.name}</div><div class="player-meta">${p.wins}V / ${p.losses}D · ELO ${p.elo}</div></div>
+        <button class="btn-remove" onclick="removePlayer(${p.id})" title="Eliminar">×</button>
+      </div>`).join('');
+  }
+
+  function updateSelects() {
+    ['p1','p2'].forEach((id,i) => {
+      const sel = document.getElementById(id);
+      sel.innerHTML = state.players.length
+        ? state.players.map(p=>`<option value="${p.id}">${p.name} (${p.elo})</option>`).join('')
+        : '<option disabled>Sin jugadores</option>';
+      if(state.players.length>=2 && i===1) sel.selectedIndex=1;
+    });
+  }
+
+  function registrarPartida() {
+    const p1id = parseInt(document.getElementById('p1').value);
+    const p2id = parseInt(document.getElementById('p2').value);
+    if(p1id===p2id) { alert('Selecciona dos jugadores distintos'); return; }
+    const winner = state.players.find(p=>p.id===p1id);
+    const loser  = state.players.find(p=>p.id===p2id);
+    const formato = document.getElementById('formato').value;
+    const nota = document.getElementById('nota').value.trim();
+    const change = calcElo(winner.elo, loser.elo);
+    const prevW = winner.elo, prevL = loser.elo;
+    winner.elo += change;
+    loser.elo = Math.max(1200, loser.elo - change);
+    winner.wins++; loser.losses++;
+    state.games.unshift({
+      id: Date.now(), winnerId: winner.id, loserId: loser.id,
+      winnerName: winner.name, loserName: loser.name,
+      eloChange: change, prevWinner: prevW, prevLoser: prevL,
+      formato, nota, date: new Date().toLocaleDateString('es-ES')
+    });
+    save(); updateSelects(); updateMetrics();
+    const banner = document.getElementById('result-banner');
+    banner.className='result-banner show';
+    banner.innerHTML=`✓ <strong>${winner.name}</strong> +${change} ELO (${prevW}→${winner.elo}) &nbsp;·&nbsp; <strong>${loser.name}</strong> −${change} ELO (${prevL}→${loser.elo})`;
+    document.getElementById('nota').value='';
+    setTimeout(()=>banner.classList.remove('show'),6000);
+  }
+
+  function renderRanking() {
+    const el = document.getElementById('ranking-list');
+    if(!state.players.length) { el.innerHTML='<div class="empty">Añade jugadores para ver el ranking</div>'; return; }
+    const sorted = [...state.players].sort((a,b)=>b.elo-a.elo);
+    const medals = ['gold','silver','bronze'];
+    const badgeClass = ['badge-gold','badge-silver','badge-bronze'];
+    const badgeTxt = ['Campeón','2°','3°'];
+    el.innerHTML = sorted.map((p,i)=>{
+      const wr = p.wins+p.losses>0 ? Math.round(p.wins/(p.wins+p.losses)*100)+'% WR' : '–';
+      return `<div class="rank-row">
+        <div class="rank-num ${i<3?medals[i]:''}">${i+1}</div>
+        <div class="avatar ${avClass(p.id)}">${initials(p.name)}</div>
+        <div class="player-info">
+          <div class="player-name">${p.name}${i<3?`<span class="badge ${badgeClass[i]}">${badgeTxt[i]}</span>`:''}</div>
+          <div class="player-meta">${p.wins}V ${p.losses}D · ${wr}</div>
+        </div>
+        <div class="elo-score">${p.elo}</div>
+      </div>`;
+    }).join('');
+    updateMetrics();
+  }
+
+  function renderHistorial() {
+    const el = document.getElementById('historial-list');
+    if(!state.games.length) { el.innerHTML='<div class="empty">Sin partidas registradas aún</div>'; return; }
+    el.innerHTML = state.games.slice(0,50).map(g=>`
+      <div class="history-row">
+        <span class="pill pill-win">Victoria</span>
+        <span style="font-weight:500;color:#e8dfc8;flex:1;">${g.winnerName} <span style="color:#4a4840;font-weight:400;">vs</span> ${g.loserName}</span>
+        <span class="formato-badge">${g.formato}</span>
+        <span class="elo-up">+${g.eloChange}</span>
+        <span style="color:#4a4840;font-size:12px;">${g.date}</span>
+      </div>`).join('');
+  }
+
+  function updateMetrics() {
+    document.getElementById('total-players').textContent = state.players.length;
+    document.getElementById('total-games').textContent = state.games.length;
+    const max = state.players.length ? Math.max(...state.players.map(p=>p.elo)) : null;
+    document.getElementById('top-elo').textContent = max ?? '—';
+  }
+
+  renderRanking(); updateMetrics();
+</script>
+</body>
+</html>
